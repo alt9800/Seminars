@@ -7,7 +7,7 @@ on:
       - '*/handson/**'
       - '*/assets/**'
       - '*/Assets/**'
-      - '.github/workflows/deploy-seminar-materials.yml'
+      - '.github/workflows/deploy-slides.yml'
   workflow_dispatch:
 
 jobs:
@@ -121,100 +121,238 @@ jobs:
 
       - name: Generate index page
         run: |
+          # slide.md の先頭から、各回のタイトルを取り出す。
+          # 優先順位: front matter の title → front matter の header → 本文で最初の「# 見出し」(直後の「## 小見出し」があれば続ける)
+
+          fm_value() {
+            # $1: キー名  $2: slide.md
+            awk -v key="$1" '
+              NR==1 && /^---[ \t]*$/ { fm=1; next }
+              fm && /^---[ \t]*$/ { exit }
+              fm && index($0, key ":") == 1 { sub("^" key ":[ \t]*", ""); print; exit }
+            ' "$2"
+          }
+
+          body_title() {
+            awk '
+              NR==1 && /^---[ \t]*$/ { fm=1; next }
+              fm && /^---[ \t]*$/ { fm=0; next }
+              fm { next }
+              !found && /^#[ \t]/ { sub(/^#[ \t]+/, ""); h=$0; found=1; next }
+              found && /^---[ \t]*$/ { exit }
+              found && /^##[ \t]/ { sub(/^##[ \t]+/, ""); s=$0; exit }
+              END { if (found) print h (s != "" ? " " s : "") }
+            ' "$1"
+          }
+
+          extract_title() {
+            f="$1"
+            t=$(fm_value title "$f")
+            [ -z "$t" ] && t=$(fm_value header "$f")
+            [ -z "$t" ] && t=$(body_title "$f")
+            printf '%s' "$t" | tr -d '\r' \
+              | sed -e 's/<[^>]*>//g' -e 's/――//g' \
+                    -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'\$//" \
+                    -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+          }
+
           cat > output/index.html << 'INDEX_END'
           <!DOCTYPE html>
           <html lang="ja">
           <head>
               <meta charset="UTF-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              <title>📚 セミナー資料</title>
+              <title>セミナー資料</title>
               <style>
+                  * { box-sizing: border-box; margin: 0; padding: 0; }
                   body {
                       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-                      max-width: 1200px;
-                      margin: 0 auto;
-                      padding: 20px;
-                      background: #f5f5f5;
+                      background: #f0f4ee;
+                  }
+                  .site-header {
+                      background: linear-gradient(135deg, #C8E840 0%, #9DE371 50%, #4CAF50 100%);
+                      padding: 28px 24px 24px;
+                      text-align: center;
+                  }
+                  .site-header h1 {
+                      font-size: 1.6rem;
+                      font-weight: 600;
+                      color: #1a2e10;
+                      line-height: 1.5;
                   }
                   .container {
-                      background: white;
-                      border-radius: 10px;
-                      padding: 30px;
-                      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-                  }
-                  h1 {
-                      text-align: center;
-                      color: #333;
+                      max-width: 880px;
+                      margin: 0 auto;
+                      padding: 20px 16px;
                   }
                   .seminar {
-                      border: 1px solid #ddd;
-                      border-radius: 8px;
-                      padding: 20px;
-                      margin: 15px 0;
-                      background: #fafafa;
+                      background: #fff;
+                      border: 1px solid #d0e4c4;
+                      border-left: 4px solid #4CAF50;
+                      border-radius: 6px;
+                      padding: 14px 18px;
+                      margin: 10px 0;
                   }
                   .seminar h2 {
-                      margin-top: 0;
-                      color: #0366d6;
+                      margin: 0 0 10px 0;
+                      font-size: 0.95rem;
+                      color: #1a2e10;
+                  }
+                  .seminar h2 .date {
+                      color: #6b8f5e;
+                      font-weight: 400;
+                      margin-right: 0.75em;
+                      font-size: 0.85rem;
+                      white-space: nowrap;
                   }
                   .links {
                       display: flex;
-                      gap: 10px;
+                      gap: 8px;
                       flex-wrap: wrap;
                   }
                   .links a {
                       display: inline-block;
-                      padding: 8px 16px;
-                      background: #0366d6;
-                      color: white;
+                      padding: 5px 13px;
+                      background: #4CAF50;
+                      color: #fff;
                       text-decoration: none;
-                      border-radius: 5px;
-                      transition: background 0.3s;
+                      border-radius: 4px;
+                      font-size: 0.8rem;
+                      font-weight: 500;
                   }
-                  .links a:hover {
-                      background: #0256cc;
+                  .links a:hover { background: #3d9140; }
+                  .links a.pdf { background: #c0392b; }
+                  .links a.pdf:hover { background: #a93226; }
+                  .links a.handson { background: #2980b9; }
+                  .links a.handson:hover { background: #2171a3; }
+                  .curriculum {
+                      margin-top: 32px;
+                      border-top: 1px solid #d0e4c4;
+                      padding-top: 24px;
                   }
-                  .links a.pdf {
-                      background: #d73a49;
+                  .curriculum > h2 {
+                      font-size: 0.8rem;
+                      font-weight: 600;
+                      color: #6b8f5e;
+                      letter-spacing: 0.05em;
+                      margin-bottom: 16px;
                   }
-                  .links a.pdf:hover {
-                      background: #cb2431;
+                  .topic-group {
+                      margin-bottom: 20px;
                   }
-                  .links a.handson {
-                      background: #28a745;
+                  .group-label {
+                      font-size: 0.7rem;
+                      font-weight: 700;
+                      color: #4CAF50;
+                      letter-spacing: 0.08em;
+                      margin-bottom: 6px;
                   }
-                  .links a.handson:hover {
-                      background: #218838;
+                  .topic {
+                      border-left: 3px solid #d0e4c4;
+                      padding: 6px 10px;
+                      margin: 4px 0;
+                  }
+                  .topic-title {
+                      font-size: 0.85rem;
+                      color: #1a2e10;
+                      font-weight: 600;
+                  }
+                  .topic-num {
+                      display: inline;
+                      font-size: 0.75rem;
+                      color: #6b8f5e;
+                      margin-right: 0.5em;
+                      white-space: nowrap;
+                  }
+                  .topic-keywords {
+                      font-size: 0.75rem;
+                      color: #888;
+                      margin-top: 2px;
                   }
                   .updated {
                       text-align: center;
-                      color: #666;
-                      margin-top: 30px;
-                      font-size: 14px;
+                      color: #8aab7e;
+                      margin-top: 24px;
+                      font-size: 0.75rem;
+                      padding-bottom: 16px;
                   }
               </style>
           </head>
           <body>
+              <div class="site-header">
+                  <h1>セミナー資料</h1>
+              </div>
               <div class="container">
-                  <h1>📚 セミナー資料</h1>
           INDEX_END
-          
-          # 各セミナーのリンクを生成
+
+          # 各回のリンクを生成（新しい順）
           for DATE_DIR in $(find . -maxdepth 1 -type d -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' | sed 's|./||' | sort -r); do
-            if [ -f "output/slides/$DATE_DIR.html" ] || [ -f "output/slides/$DATE_DIR.pdf" ] || [ -d "output/handson/$DATE_DIR" ]; then
+            if [ -f "output/slides/$DATE_DIR.md" ] || [ -f "output/slides/$DATE_DIR.pdf" ] || [ -d "output/handson/$DATE_DIR" ]; then
+              TITLE=""
+              if [ -f "$DATE_DIR/slide.md" ]; then
+                TITLE=$(extract_title "$DATE_DIR/slide.md")
+              fi
+
               echo "<div class=\"seminar\">" >> output/index.html
-              echo "  <h2>📅 $DATE_DIR</h2>" >> output/index.html
+              if [ -n "$TITLE" ]; then
+                echo "  <h2><span class=\"date\">$DATE_DIR</span>$TITLE</h2>" >> output/index.html
+              else
+                echo "  <h2>$DATE_DIR</h2>" >> output/index.html
+              fi
               echo "  <div class=\"links\">" >> output/index.html
-              
-              [ -f "output/slides/$DATE_DIR.md" ] && echo "    <a href=\"slides/$DATE_DIR\">📝 スライド (Markdown形式)</a>" >> output/index.html
-              [ -f "output/slides/$DATE_DIR.pdf" ] && echo "    <a href=\"slides/$DATE_DIR.pdf\" class=\"pdf\">📄 スライド (PDF)</a>" >> output/index.html
-              [ -d "output/handson/$DATE_DIR" ] && echo "    <a href=\"handson/$DATE_DIR/\" class=\"handson\">💻 ハンズオン</a>" >> output/index.html
-              
+              # テキスト(HTML): Jekyll が slide.md をレンダリングしたページ。コードブロックをコピーしやすい
+              [ -f "output/slides/$DATE_DIR.md" ] && echo "    <a href=\"slides/$DATE_DIR\">テキスト (HTML)</a>" >> output/index.html
+              # PDF: Marp で生成したスライド形式。振り返り用
+              [ -f "output/slides/$DATE_DIR.pdf" ] && echo "    <a href=\"slides/$DATE_DIR.pdf\" class=\"pdf\">スライド (PDF)</a>" >> output/index.html
+              [ -d "output/handson/$DATE_DIR" ] && echo "    <a href=\"handson/$DATE_DIR/\" class=\"handson\">ハンズオン・補足</a>" >> output/index.html
               echo "  </div>" >> output/index.html
               echo "</div>" >> output/index.html
             fi
           done
-          
+
+          # 下部の概要。固定の文章なので、回を追加したときは手で書き足す
+          cat >> output/index.html << 'OVERVIEW_END'
+          <section class="curriculum">
+            <h2>各回の概要</h2>
+            <div class="topic-group">
+              <div class="group-label">2026</div>
+              <div class="topic">
+                <span class="topic-num">12/12</span>
+                <span class="topic-title">OSC2026 Fukuoka 2コマ連続ハンズオン：Web地図を実装しながら学ぶ地理空間情報のためのOSS</span>
+                <div class="topic-keywords">Leaflet・MapLibre GL JS・スタイルJSON・ベクタータイル・PMTiles・fill-extrusion・標高タイル・deck.gl</div>
+              </div>
+              <div class="topic">
+                <span class="topic-num">11/13</span>
+                <span class="topic-title">青山学院大学 特殊講義SI(I) 2026 後半：高さのデータの作り方、見せ方</span>
+                <div class="topic-keywords">DEM・MapLibre/CesiumJS/deck.gl の比較・地形と陰影・建物の押し出し・GLB・3D Tiles・点群(LAS)・Gaussian Splatting</div>
+              </div>
+            </div>
+            <div class="topic-group">
+              <div class="group-label">2025</div>
+              <div class="topic">
+                <span class="topic-num">11/23</span>
+                <span class="topic-title">計画行政学会 GIS分科会 可視化セミナー：WebGISはじめの一歩</span>
+                <div class="topic-keywords">Leaflet・MapLibre GL JS・deck.gl・ヒートマップ・クラスタ・ヘキサゴン・アーク</div>
+              </div>
+              <div class="topic">
+                <span class="topic-num">11/07</span>
+                <span class="topic-title">青山学院大学 特殊講義SI(1)：リモセン×DEM</span>
+                <div class="topic-keywords">Google Earth Engine・3D地形データ・floodRisk・noto</div>
+              </div>
+              <div class="topic">
+                <span class="topic-num">10/25</span>
+                <span class="topic-title">計画行政学会 GIS分科会 Webプログラミングセミナー</span>
+                <div class="topic-keywords">Git・GitHub/GitLab・エディタ・HTML/CSS</div>
+              </div>
+              <div class="topic">
+                <span class="topic-num">07/06</span>
+                <span class="topic-title">FOSS4G 2025 KANSAI ハンズオンデイ：すこし”Deep”なLeaflet エコシステム</span>
+                <div class="topic-keywords">Leaflet・タイルレイヤー・インタラクティブ機能・静的地図</div>
+              </div>
+            </div>
+          </section>
+          OVERVIEW_END
+
           echo "<div class=\"updated\">最終更新: $(TZ='Asia/Tokyo' date '+%Y年%m月%d日 %H:%M') (JST)</div>" >> output/index.html
           echo "</div></body></html>" >> output/index.html
 
