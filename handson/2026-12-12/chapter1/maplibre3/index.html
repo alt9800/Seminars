@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一章ハンズオン STEP3</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<!-- STEP3：PMTiles（1ファイルにタイルを詰めた形式）を読むライブラリ -->
+<script src="https://unpkg.com/pmtiles@4.3.0/dist/pmtiles.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  #note { position: absolute; left: 12px; bottom: 12px; z-index: 1; background: #fff; border: 1px solid #ccc;
+    padding: 6px 10px; font-size: 12px; max-width: 320px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="note">PMTiles：データの場所は <code id="where"></code></div>
+<script>
+// ============================================================
+// STEP3：PMTiles（ベクタータイル）を読む
+//   「pmtiles://」で始まるURLを、pmtiles ライブラリが処理する。
+//   サーバー側の特別な仕組みは要らず、ファイルを置くだけで配れる。
+// ============================================================
+const protocol = new pmtiles.Protocol();
+maplibregl.addProtocol('pmtiles', protocol.tile);
+
+// 手元のファイルを使う場合は、ローカルサーバー経由で開く。
+// 【要確認】データの場所を決める：手元(../../data/fukuoka.pmtiles) か、公開されているファイルか
+const PMTILES_URL = new URL('../../data/fukuoka.pmtiles', location.href).href;
+document.getElementById('where').textContent = PMTILES_URL;
+
+const map = new maplibregl.Map({
+  container: 'map',
+  center: [130.3989, 33.5911],   // 天神駅付近
+  zoom: 14,
+  hash: true,
+  style: {
+    version: 8,
+    sources: {
+      local: {
+        type: 'vector',
+        url: 'pmtiles://' + PMTILES_URL,
+        attribution: '© OpenStreetMap contributors'
+      }
+    },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#f3f1ea' } },
+      // 【要確認】source-layer 名は、作ったPMTilesの中身に合わせる(例：water, roads, buildings)
+      { id: 'water', type: 'fill', source: 'local', 'source-layer': 'water',
+        paint: { 'fill-color': '#bcd6e8' } },
+      { id: 'roads', type: 'line', source: 'local', 'source-layer': 'roads',
+        paint: { 'line-color': '#8a8a8a', 'line-width': 1 } },
+      { id: 'buildings', type: 'fill', source: 'local', 'source-layer': 'buildings',
+        paint: { 'fill-color': '#d3c9b8' } }
+    ]
+  }
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+
+// ここで観察すること：
+//  - ブラウザの開発者ツール(ネットワーク)で、PMTiles のどの部分だけが取られているか
+//    (ファイル全体ではなく、必要なタイルの範囲だけを取っている)
+</script>
+</body>
+</html>

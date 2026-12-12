@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>導入 Leaflet の最小の地図</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+// ============================================================
+// Leaflet：ラスタータイル(画像)を並べて地図にする
+//   背景は地理院タイルの淡色地図
+// ============================================================
+const map = L.map('map').setView([33.5911, 130.3989], 15);   // 天神駅付近
+
+L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>'
+}).addTo(map);
+
+// マーカーとポップアップ
+L.marker([33.5911, 130.3989]).addTo(map).bindPopup('<b>天神駅付近</b>');
+
+// ここで観察すること：
+//  - 地図を回転・傾けられるか(Leaflet の標準では、できない)
+//  - 拡大したとき、文字の大きさはどうなるか(画像なので、地図の文字も拡大される)
+</script>
+</body>
+</html>

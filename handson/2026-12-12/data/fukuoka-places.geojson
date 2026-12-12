@@ -1,0 +1,15 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    { "type": "Feature", "properties": { "name": "天神駅", "category": "station", "note": "座標は概略" },
+      "geometry": { "type": "Point", "coordinates": [130.3989, 33.5911] } },
+    { "type": "Feature", "properties": { "name": "博多駅", "category": "station", "note": "座標は概略" },
+      "geometry": { "type": "Point", "coordinates": [130.4207, 33.5898] } },
+    { "type": "Feature", "properties": { "name": "福岡タワー", "category": "landmark", "note": "座標は概略" },
+      "geometry": { "type": "Point", "coordinates": [130.3515, 33.5933] } },
+    { "type": "Feature", "properties": { "name": "大濠公園", "category": "park", "note": "座標は概略" },
+      "geometry": { "type": "Point", "coordinates": [130.3772, 33.5859] } },
+    { "type": "Feature", "properties": { "name": "福岡城跡(舞鶴公園)", "category": "park", "note": "座標は概略" },
+      "geometry": { "type": "Point", "coordinates": [130.3836, 33.5846] } }
+  ]
+}
