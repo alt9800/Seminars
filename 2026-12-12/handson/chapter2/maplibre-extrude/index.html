@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二章ハンズオン 建物の押し出し</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  #panel { position: absolute; top: 12px; left: 12px; z-index: 1; max-width: 260px;
+    background: #fff; border: 1px solid #ccc; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
+  #panel input[type="range"] { width: 100%; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <strong>建物の押し出し</strong><br>
+  <label>高さの倍率 <span id="kVal">1.0</span> 倍
+    <input type="range" id="k" min="0" max="4" step="0.1" value="1"></label>
+  <small>建物をクリックすると、高さの値を表示します。</small>
+</div>
+<script>
+// ============================================================
+// 建物を押し出す
+//   背景は地理院タイル、建物は OpenFreeMap のベクタータイル(OpenStreetMap由来)
+// ============================================================
+const heightExpr = (k) => ['*', ['coalesce', ['get', 'render_height'], 5], k];
+const baseExpr   = (k) => ['*', ['coalesce', ['get', 'render_min_height'], 0], k];
+
+const map = new maplibregl.Map({
+  container: 'map',
+  center: [130.3989, 33.5911],   // 天神駅付近
+  zoom: 16.3,
+  pitch: 60,
+  bearing: -25,
+  maxPitch: 85,
+  hash: true,
+  style: {
+    version: 8,
+    sources: {
+      pale: {
+        type: 'raster',
+        tiles: ['https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png'],
+        tileSize: 256, maxzoom: 18,
+        attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>'
+      },
+      omt: {
+        type: 'vector',
+        url: 'https://tiles.openfreemap.org/planet',
+        attribution: '<a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a>'
+      }
+    },
+    layers: [
+      { id: 'pale', type: 'raster', source: 'pale' },
+      // 平面の輪郭（押し出す前の形）
+      { id: 'footprint', type: 'fill', source: 'omt', 'source-layer': 'building',
+        paint: { 'fill-color': '#b8b0a2', 'fill-opacity': 0.7, 'fill-outline-color': '#8c8576' } },
+      // 押し出し
+      { id: 'bldg-3d', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13,
+        filter: ['!=', ['get', 'hide_3d'], true],
+        paint: {
+          'fill-extrusion-height': heightExpr(1),
+          'fill-extrusion-base': baseExpr(1),
+          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 5],
+            0, '#e9e2d2', 20, '#d9a36a', 60, '#b5553c', 150, '#5b2a4e'],
+          'fill-extrusion-opacity': 0.9
+        } }
+    ]
+  }
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+
+// 高さの倍率を変える
+const k = document.getElementById('k');
+k.addEventListener('input', () => {
+  const v = Number(k.value);
+  document.getElementById('kVal').textContent = v.toFixed(1);
+  map.setPaintProperty('bldg-3d', 'fill-extrusion-height', heightExpr(v));
+  map.setPaintProperty('bldg-3d', 'fill-extrusion-base', baseExpr(v));
+});
+
+// クリックで高さの値を見る
+map.on('click', 'bldg-3d', (e) => {
+  const p = e.features[0].properties;
+  new maplibregl.Popup().setLngLat(e.lngLat)
+    .setHTML(`render_height：${p.render_height ?? '（なし：仮の値で表示）'} m`).addTo(map);
+});
+</script>
+</body>
+</html>

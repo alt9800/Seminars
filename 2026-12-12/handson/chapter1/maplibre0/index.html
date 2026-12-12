@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一章ハンズオン STEP0</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+// ============================================================
+// STEP0：地図を表示する（背景は地理院タイルの淡色地図）
+//   style = { version, sources, layers } の3点セットを読む
+// ============================================================
+const map = new maplibregl.Map({
+  container: 'map',
+  center: [130.3989, 33.5911],   // 天神駅付近（経度, 緯度の順）
+  zoom: 15,
+  hash: true,
+  style: {
+    version: 8,
+    sources: {
+      pale: {
+        type: 'raster',
+        tiles: ['https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png'],
+        tileSize: 256, maxzoom: 18,
+        attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>'
+      }
+    },
+    layers: [{ id: 'pale', type: 'raster', source: 'pale' }]
+  }
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+
+// ここで観察すること：
+//  - 右クリック+ドラッグ(またはCtrl+ドラッグ)で、地図を回転・傾けられる
+//  - 傾けると、ラスターの画像は、どう見えるか
+</script>
+</body>
+</html>

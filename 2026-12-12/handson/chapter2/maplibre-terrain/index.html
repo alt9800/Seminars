@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二章ハンズオン 陰影と地形</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<!-- PMTiles（1ファイルにタイルを詰めた形式）を読むライブラリ -->
+<script src="https://unpkg.com/pmtiles@4.3.0/dist/pmtiles.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+// ============================================================
+// 標高タイルで、陰影を付け、地形を持ち上げる
+//   2026-11-13 の第三章(maplibre1)を、福岡周辺に変えたもの
+// ============================================================
+const map = new maplibregl.Map({
+  container: 'map',
+  center: [130.36, 33.45],       // 【要確認】背振山地側に寄せた位置。見栄えを見て調整する
+  zoom: 10.5,
+  pitch: 60,
+  maxPitch: 85,
+  hash: true,
+  style: {
+    version: 8,
+    sources: {
+      pale: {
+        type: 'raster',
+        tiles: ['https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png'],
+        tileSize: 256, maxzoom: 18,
+        attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>'
+      }
+    },
+    layers: [{ id: 'pale', type: 'raster', source: 'pale' }]
+  }
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+
+// Mapterhorn の標高タイル（PMTiles）を、「mapterhorn://z/x/y」というURLで読めるようにする
+//   z12以下は全球のファイル、z13以上は地域ごとのファイルを読む
+const MAPTERHORN = 'https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/mapterhorn/mapterhorn/';
+const pmFiles = new Map();
+
+maplibregl.addProtocol('mapterhorn', async (params, abortController) => {
+  const [z, x, y] = params.url.replace('mapterhorn://', '').split('/').map(Number);
+  const name = z <= 12 ? 'planet' : `6-${x >> (z - 6)}-${y >> (z - 6)}`;
+  if (!pmFiles.has(name)) pmFiles.set(name, new pmtiles.PMTiles(`${MAPTERHORN}${name}.pmtiles`));
+  const tile = await pmFiles.get(name).getZxy(z, x, y, abortController.signal);
+  if (!tile) throw new Error('tile not found');
+  return { data: tile.data };
+});
+
+map.on('load', () => {
+  const ATTR = '<a href="https://mapterhorn.com/attribution" target="_blank">© Mapterhorn</a>';
+  // 陰影用と、地形の持ち上げ用は、別のソースにする（MapLibreの推奨）
+  map.addSource('dem', { type: 'raster-dem', tiles: ['mapterhorn://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 512, attribution: ATTR });
+  map.addSource('terrainSrc', { type: 'raster-dem', tiles: ['mapterhorn://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 512 });
+
+  // 陰影図：隣の画素との標高差から、光の当たり方を計算する
+  map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem',
+    paint: { 'hillshade-exaggeration': 0.6, 'hillshade-shadow-color': '#3a3a3a' } });
+
+  // 地形：地面そのものを、標高の分だけ持ち上げる
+  map.setTerrain({ source: 'terrainSrc', exaggeration: 1.5 });
+});
+</script>
+</body>
+</html>

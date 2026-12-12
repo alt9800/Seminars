@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一章ハンズオン STEP1</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  #panel { position: absolute; top: 12px; left: 12px; z-index: 1; max-width: 260px;
+    background: #fff; border: 1px solid #ccc; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
+  #panel button { font: inherit; padding: 4px 10px; margin: 2px 0; cursor: pointer; }
+  #info { margin-top: 6px; color: #555; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <strong>STEP1：スタイルを読む</strong><br>
+  <button id="btnLog">レイヤーの数を調べる</button><br>
+  <button id="btnWater">水の色を変える</button>
+  <div id="info">ボタンを押してください。</div>
+</div>
+<script>
+// ============================================================
+// STEP1：ベクタータイルの地図を表示する
+//   背景は OpenFreeMap の「liberty」スタイル。スタイルは URL 1つで読める。
+//   ラスター(STEP0)と違い、手元で色や表示を変えられる。
+// ============================================================
+const map = new maplibregl.Map({
+  container: 'map',
+  center: [130.3989, 33.5911],   // 天神駅付近
+  zoom: 15,
+  hash: true,
+  style: 'https://tiles.openfreemap.org/styles/liberty'
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+
+const info = document.getElementById('info');
+
+// --- スタイルの中身を調べる ---------------------------------
+document.getElementById('btnLog').addEventListener('click', () => {
+  const style = map.getStyle();
+  const types = {};
+  style.layers.forEach((l) => { types[l.type] = (types[l.type] || 0) + 1; });
+  info.textContent = `ソース ${Object.keys(style.sources).length} 個、レイヤー ${style.layers.length} 個`;
+  console.log('sources', style.sources);
+  console.log('layers', style.layers);
+  console.log('種類ごとのレイヤー数', types);
+});
+
+// --- 水の色を変える -----------------------------------------
+document.getElementById('btnWater').addEventListener('click', () => {
+  // レイヤーの id に "water" を含む fill レイヤーの色を変える
+  const targets = map.getStyle().layers.filter((l) => l.type === 'fill' && /water/i.test(l.id));
+  targets.forEach((l) => map.setPaintProperty(l.id, 'fill-color', '#e08a3c'));
+  info.textContent = `${targets.length} 個のレイヤーの色を変えました。`;
+});
+
+// 【要確認】liberty スタイルのレイヤー名・構成は、当日までに確認する
+</script>
+</body>
+</html>
